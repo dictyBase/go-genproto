@@ -36,6 +36,7 @@ const (
 	TaggedAnnotationService_AutocompleteAnnotation_FullMethodName = "/dictybase.annotation.TaggedAnnotationService/AutocompleteAnnotation"
 	TaggedAnnotationService_SearchAnnotation_FullMethodName       = "/dictybase.annotation.TaggedAnnotationService/SearchAnnotation"
 	TaggedAnnotationService_SearchPhenotypes_FullMethodName       = "/dictybase.annotation.TaggedAnnotationService/SearchPhenotypes"
+	TaggedAnnotationService_CreatePhenotype_FullMethodName        = "/dictybase.annotation.TaggedAnnotationService/CreatePhenotype"
 	TaggedAnnotationService_OboJSONFileUpload_FullMethodName      = "/dictybase.annotation.TaggedAnnotationService/OboJSONFileUpload"
 )
 
@@ -77,6 +78,12 @@ type TaggedAnnotationServiceClient interface {
 	// SearchPhenotypes returns a ranked list of strain phenotype matches for a
 	// search text, deduplicated by entry_id. The default list length is 50.
 	SearchPhenotypes(ctx context.Context, in *PhenotypeSearchParameters, opts ...grpc.CallOption) (*PhenotypeSearchResultCollection, error)
+	// CreatePhenotype adds a phenotype to a strain. The service selects the
+	// rank and creates one annotation group. If an active phenotype has the
+	// same entry_id, phenotype, and pubmed_id, the service returns ALREADY_EXISTS.
+	// To get a term ID from a label, use GetAnnotationTag. Make sure that
+	// is_obsolete is false.
+	CreatePhenotype(ctx context.Context, in *NewPhenotype, opts ...grpc.CallOption) (*TaggedAnnotationGroup, error)
 	// Upload obojson formatted file through client side streaming
 	OboJSONFileUpload(ctx context.Context, opts ...grpc.CallOption) (TaggedAnnotationService_OboJSONFileUploadClient, error)
 }
@@ -224,6 +231,15 @@ func (c *taggedAnnotationServiceClient) SearchPhenotypes(ctx context.Context, in
 	return out, nil
 }
 
+func (c *taggedAnnotationServiceClient) CreatePhenotype(ctx context.Context, in *NewPhenotype, opts ...grpc.CallOption) (*TaggedAnnotationGroup, error) {
+	out := new(TaggedAnnotationGroup)
+	err := c.cc.Invoke(ctx, TaggedAnnotationService_CreatePhenotype_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *taggedAnnotationServiceClient) OboJSONFileUpload(ctx context.Context, opts ...grpc.CallOption) (TaggedAnnotationService_OboJSONFileUploadClient, error) {
 	stream, err := c.cc.NewStream(ctx, &TaggedAnnotationService_ServiceDesc.Streams[0], TaggedAnnotationService_OboJSONFileUpload_FullMethodName, opts...)
 	if err != nil {
@@ -296,6 +312,12 @@ type TaggedAnnotationServiceServer interface {
 	// SearchPhenotypes returns a ranked list of strain phenotype matches for a
 	// search text, deduplicated by entry_id. The default list length is 50.
 	SearchPhenotypes(context.Context, *PhenotypeSearchParameters) (*PhenotypeSearchResultCollection, error)
+	// CreatePhenotype adds a phenotype to a strain. The service selects the
+	// rank and creates one annotation group. If an active phenotype has the
+	// same entry_id, phenotype, and pubmed_id, the service returns ALREADY_EXISTS.
+	// To get a term ID from a label, use GetAnnotationTag. Make sure that
+	// is_obsolete is false.
+	CreatePhenotype(context.Context, *NewPhenotype) (*TaggedAnnotationGroup, error)
 	// Upload obojson formatted file through client side streaming
 	OboJSONFileUpload(TaggedAnnotationService_OboJSONFileUploadServer) error
 	mustEmbedUnimplementedTaggedAnnotationServiceServer()
@@ -349,6 +371,9 @@ func (UnimplementedTaggedAnnotationServiceServer) SearchAnnotation(context.Conte
 }
 func (UnimplementedTaggedAnnotationServiceServer) SearchPhenotypes(context.Context, *PhenotypeSearchParameters) (*PhenotypeSearchResultCollection, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SearchPhenotypes not implemented")
+}
+func (UnimplementedTaggedAnnotationServiceServer) CreatePhenotype(context.Context, *NewPhenotype) (*TaggedAnnotationGroup, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreatePhenotype not implemented")
 }
 func (UnimplementedTaggedAnnotationServiceServer) OboJSONFileUpload(TaggedAnnotationService_OboJSONFileUploadServer) error {
 	return status.Errorf(codes.Unimplemented, "method OboJSONFileUpload not implemented")
@@ -637,6 +662,24 @@ func _TaggedAnnotationService_SearchPhenotypes_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TaggedAnnotationService_CreatePhenotype_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(NewPhenotype)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaggedAnnotationServiceServer).CreatePhenotype(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaggedAnnotationService_CreatePhenotype_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaggedAnnotationServiceServer).CreatePhenotype(ctx, req.(*NewPhenotype))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TaggedAnnotationService_OboJSONFileUpload_Handler(srv interface{}, stream grpc.ServerStream) error {
 	return srv.(TaggedAnnotationServiceServer).OboJSONFileUpload(&taggedAnnotationServiceOboJSONFileUploadServer{stream})
 }
@@ -729,6 +772,10 @@ var TaggedAnnotationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SearchPhenotypes",
 			Handler:    _TaggedAnnotationService_SearchPhenotypes_Handler,
+		},
+		{
+			MethodName: "CreatePhenotype",
+			Handler:    _TaggedAnnotationService_CreatePhenotype_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
